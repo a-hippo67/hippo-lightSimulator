@@ -1,0 +1,25 @@
+# Unrelated projects in this workspace
+/webTran10/
+/webTran/
+/watt/
+/schoolweb/
+/paintpen/
+/note-encode/
+/multiwin-engine/
+/MultiProcess/
+/MathBOMB2/
+/mathBOMB/
+/dcs/
+/fileobj-bridge/
+/fileobj-bridge.bak/
+/.workbuddy/
+/light simulator.miora
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Local temp / editor state
+*.lsim
+*.3ded
+*.swp
