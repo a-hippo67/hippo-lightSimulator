@@ -16,7 +16,7 @@ from physics_engine import Geometric, GR, GRIN, Wave
 
 import os
 import sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import optics_format
 
 MAX_DEPTH = 4

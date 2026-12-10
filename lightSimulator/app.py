@@ -24,7 +24,7 @@ from math_engine import (v_add, v_sub, v_scale, v_norm, v_cross, v_len,
 from render_engine import render, photo_data, save_png, pick_pixel
 
 import sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import optics_format
 
 CANVAS_W, CANVAS_H = 800, 600
