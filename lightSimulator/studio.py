@@ -93,7 +93,14 @@ class StudioApp(App):
         App.__init__(self, root)
 
     def _switch_page(self):
+        self._sync_third()
         self.request_render(60)
+
+    def _sync_third(self):
+        """把当前场景喂给第三视角模块（它独立于主渲染循环）。"""
+        if not self.third:
+            return
+        self.third.set_scene(KIND[self.var_scene.get()], self._params())
 
     # ------------------------------------------------------------ 覆盖 UI
     def _build_ui(self):
@@ -135,6 +142,7 @@ class StudioApp(App):
         self.vp_status.pack(side="right", padx=10)
 
         self._set_mode()
+        self._sync_third()
         self.root.after(150, self._tick_dynamic)
 
     # ------------------------------------------------------------ 模块工厂
@@ -188,7 +196,7 @@ class StudioApp(App):
         c.bind("<MouseWheel>", self._on_wheel)
         c.bind("<Motion>", self._on_hover)
         c.bind("<Leave>", lambda e: self.third.set_ray_b(None) if self.third else None)
-        c.bind("<Configure>", lambda e: self.request_render(120))
+        c.bind("<Configure>", lambda e: self._reshow())
         return f
 
     def _build_files(self):
@@ -239,7 +247,7 @@ class StudioApp(App):
             slot.set_hint("" if mode == "split" else "")
         self.root.update_idletasks()
         if self.third:
-            self.third.redraw()
+            self._sync_third()
         if self.viewport:
             self.viewport.request_render()
 
@@ -288,13 +296,13 @@ class StudioApp(App):
         img = tk.PhotoImage(data=photo_data(buf, w, h))
         cw = max(1, self.canvas.winfo_width())
         ch = max(1, self.canvas.winfo_height())
-        scale = min(cw / float(w), ch / float(h))
+        scale = min(cw / float(w), ch / float(h)) * self.view_zoom
         if scale >= 1.0:
-            k = max(1, int(scale))
+            k = max(1, int(round(scale)))
             if k > 1:
                 img = img.zoom(k, k)
         else:
-            k = max(2, int(1.0 / scale) + 1)
+            k = max(2, int(round(1.0/scale)))
             img = img.subsample(k, k)
         self.photo = img
         self.canvas.itemconfig(self.img_item, image=img)
@@ -370,6 +378,7 @@ class StudioApp(App):
                 self.var_fov.set(meta.get("fov", 48.0))
         if objs:
             self.scene_objects = objs
+            self._sync_third()
             self.request_render(80)
 
     def _tick_dynamic(self):

@@ -81,7 +81,11 @@ class App:
         self.edit_mode = False
         self.pick = None
         self.screen_scale = 1.0
+        self.view_zoom = 1.0             # 显示缩放：只变换已渲染图像，不重新光追
         self.interacting = False
+        self.fast_mode = False           # 交互中：低分辨率快渲，松手后全分辨率
+        self._cache_sig = None           # 相同参数缓存，避免重复光追
+        self._cur_fast = False
         self._pending_after = None
         self._drag = None
         self.edit_idx = None
@@ -295,12 +299,14 @@ class App:
         if self.running:
             return
         key = self.var_scene.get()
-        if auto:
-            w, h = 120, 90
+        fast = auto or self.fast_mode
+        if fast:
+            w, h = 120, 90           # 交互/动画：低分辨率，先出画面
         else:
             w, h = next((r[1], r[2]) for r in RESOLUTIONS if r[0] == self.var_res.get())
         self.running = True
         self.stop_flag = False
+        self._cur_fast = fast
         self.btn = None
         self.progress["value"] = 0
         params = self._params()
@@ -313,7 +319,7 @@ class App:
         t0 = time.perf_counter()
         try:
             buf = render(KIND[key], w, h, params,
-                         progress=lambda y, total, b: self.msgq.put(("prog", y, total, bytes(b), w, h)),
+                         progress=lambda y, total, b: self.msgq.put(("prog", y, total)),
                          cancelled=lambda: self.stop_flag)
             if buf is None:
                 self.msgq.put(("cancelled",))
@@ -330,9 +336,8 @@ class App:
                 break
             tag = msg[0]
             if tag == "prog":
-                _, y, total, buf, w, h = msg
+                _, y, total = msg
                 self.progress["value"] = 100.0*y/total
-                self._show(buf, w, h)
             elif tag == "done":
                 _, buf, w, h, sec, auto = msg
                 self._show(buf, w, h)
@@ -353,13 +358,26 @@ class App:
 
     def _show(self, buf, w, h):
         img = tk.PhotoImage(data=photo_data(buf, w, h))
-        factor = max(1, min(CANVAS_W//w, CANVAS_H//h))
-        if factor > 1:
-            img = img.zoom(factor, factor)
+        base = min(CANVAS_W/float(w), CANVAS_H/float(h))
+        # 显示缩放叠加在适配缩放上；放大用整数 zoom，缩小用 subsample
+        k = base * self.view_zoom
+        if k >= 1.0:
+            z = max(1, int(round(k)))
+            if z > 1:
+                img = img.zoom(z, z)
+        else:
+            s = max(2, int(round(1.0/k)))
+            img = img.subsample(s, s)
         self.photo = img
-        self.canvas.itemconfig(self.img_item, image=img)
-        dw, dh = w*factor, h*factor
-        self.view_rect = (CANVAS_W//2-dw//2, CANVAS_H//2-dh//2, dw, dh, w, h)
+        self.canvas.itemconfig(self.img_item, image=img, anchor="center")
+        self.canvas.coords(self.img_item, CANVAS_W//2, CANVAS_H//2)
+        iw, ih = img.width(), img.height()
+        self.view_rect = (CANVAS_W//2-iw//2, CANVAS_H//2-ih//2, iw, ih, w, h)
+
+    def _reshow(self):
+        """仅重绘现有缓冲（缩放用），零光追。"""
+        if self.last_buf is not None:
+            self._show(self.last_buf, *self.last_size)
 
     # ---------- auto mode ----------
     def _toggle_auto(self):
@@ -410,6 +428,7 @@ class App:
     def _on_mid_press(self, e):
         self._drag = (e.x, e.y, False)
         self.interacting = True
+        self.fast_mode = True
         return "break"
 
     def _on_mid_motion(self, e):
@@ -430,6 +449,7 @@ class App:
     def _on_right_press(self, e):
         self._drag = (e.x, e.y, False)
         self.interacting = True
+        self.fast_mode = True
         return "break"
 
     def _on_right_motion(self, e):
@@ -450,20 +470,22 @@ class App:
     def _on_mid_release(self, e):
         self._drag = None
         self.interacting = False
+        self.fast_mode = False
         self.request_render(60)
 
     def _on_right_release(self, e):
         self._drag = None
         self.interacting = False
+        self.fast_mode = False
         self.request_render(60)
 
     def _on_wheel(self, e, direction=None):
         if direction is None:
             direction = 1 if e.delta > 0 else -1
-        fov = self.var_fov.get() - direction*3.0
-        self.var_fov.set(max(12.0, min(95.0, fov)))
-        self.request_render(120)
-        self.interacting = False
+        # 显示缩放：直接对现有图像 zoom/subsample，不触发重新光追
+        self.view_zoom = max(0.25, min(8.0, self.view_zoom * (1.15 if direction > 0 else 1/1.15)))
+        self._reshow()
+        self.status.config(text="显示缩放 %.2fx（滚轮，不重新渲染）" % self.view_zoom)
 
     # ---------- pick ----------
     def _pick_pixel(self, x, y):
@@ -768,8 +790,15 @@ class App:
 
 
 def main():
+    # 默认进入四模式工作台；--classic 保留旧版单窗口界面。
+    if "--classic" in sys.argv:
+        root = tk.Tk()
+        App(root)
+        root.mainloop()
+        return
+    from studio import StudioApp
     root = tk.Tk()
-    App(root)
+    StudioApp(root)
     root.mainloop()
 
 

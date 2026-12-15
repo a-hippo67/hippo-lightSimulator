@@ -122,19 +122,21 @@ def build(node, master, names, on_swap, out):
 
 # ---------------------------------------------------------------- 四种模式
 # 模块名：data(数据区) / files(文件区) / main(主视角) / third(第三人称) / editor3d(3D编辑)
+# 布局树 ("h"/"v", ratio, 左/上, 右/下)，ratio = 左(上)侧占比。
+# 主视角必须占主体；数据/文件是窄边栏。
 LAYOUTS = {
-    "viewer": ("h", 0.20,
-               ("v", 0.80, ("leaf", "data"), ("leaf", "main")),
+    "viewer": ("h", 0.62,
+               ("v", 0.16, ("leaf", "data"), ("leaf", "main")),
                ("leaf", "third")),
-    "previewer": ("h", 0.20,
-                  ("v", 0.80, ("leaf", "data"), ("leaf", "main")),
+    "previewer": ("h", 0.62,
+                  ("v", 0.16, ("leaf", "data"), ("leaf", "main")),
                   ("leaf", "third")),
-    "editor": ("h", 0.20,
-               ("v", 0.80, ("leaf", "data"), ("leaf", "main")),
-               ("v", 0.20, ("leaf", "files"), ("leaf", "editor3d"))),
+    "editor": ("h", 0.62,
+               ("v", 0.16, ("leaf", "data"), ("leaf", "main")),
+               ("v", 0.22, ("leaf", "files"), ("leaf", "editor3d"))),
     "split": ("h", 0.50,
-              ("v", 0.50,
-               ("h", 0.50, ("leaf", "data"), ("leaf", "files")),
+              ("v", 0.30,
+               ("h", 0.5, ("leaf", "data"), ("leaf", "files")),
                ("leaf", "main")),
               ("v", 0.50, ("leaf", "editor3d"), ("leaf", "third"))),
 }
